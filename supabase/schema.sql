@@ -58,7 +58,7 @@ alter table public.posts add column if not exists delete_key_hash text;
 
 -- 投稿時に送られた生キーを、保存前にハッシュ化する
 create or replace function public.hash_delete_key()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, extensions as $$
 begin
   if new.delete_key_hash is not null then
     new.delete_key_hash := encode(digest(new.delete_key_hash, 'sha256'), 'hex');
@@ -73,7 +73,7 @@ create trigger posts_hash_delete_key
 
 -- キーが合った投稿だけを削除する
 create or replace function public.delete_post(post_id uuid, delete_key text)
-returns boolean language plpgsql security definer set search_path = public as $$
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
 declare n int;
 begin
   delete from public.posts
