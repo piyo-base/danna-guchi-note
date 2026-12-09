@@ -47,5 +47,8 @@ returns void language sql security definer set search_path = public as $$
   update public.posts set reports = reports + 1 where id = post_id;
 $$;
 
+-- Data API（anonキー）からの読み書き権限。update/delete は渡さない
+grant select, insert on table public.posts to anon, authenticated;
+
 grant execute on function public.add_empathy(uuid) to anon, authenticated;
 grant execute on function public.add_report(uuid) to anon, authenticated;
