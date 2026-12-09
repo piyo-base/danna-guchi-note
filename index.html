@@ -46,6 +46,9 @@
       <label>本文（1000文字まで）
         <textarea id="body" rows="5" maxlength="1000" required placeholder="今日あったこと、そのまま書いて大丈夫"></textarea>
       </label>
+      <label>削除キー（任意・4文字以上）あとで自分の投稿を消したい時用
+        <input type="password" id="delete-key" minlength="4" maxlength="32" autocomplete="new-password" placeholder="忘れると自分でも消せなくなります">
+      </label>
       <p id="form-msg" class="form-msg" role="status"></p>
       <button type="submit" id="submit-btn">ノートに書く</button>
     </form>
@@ -69,7 +72,7 @@
 </main>
 
 <footer>
-  <p>このサイトは匿名掲示板です。投稿内容の削除は管理者が行います。</p>
+  <p>このサイトは匿名掲示板です。投稿は削除キーで自分で消せます（キーを忘れた場合は管理者が対応します）。</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -52,3 +52,42 @@ grant select, insert on table public.posts to anon, authenticated;
 
 grant execute on function public.add_empathy(uuid) to anon, authenticated;
 grant execute on function public.add_report(uuid) to anon, authenticated;
+
+-- ===== 削除キー方式（あとから追加した分。既存DBにはこのブロックだけ流せばOK） =====
+alter table public.posts add column if not exists delete_key_hash text;
+
+-- 投稿時に送られた生キーを、保存前にハッシュ化する
+create or replace function public.hash_delete_key()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.delete_key_hash is not null then
+    new.delete_key_hash := encode(digest(new.delete_key_hash, 'sha256'), 'hex');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists posts_hash_delete_key on public.posts;
+create trigger posts_hash_delete_key
+  before insert on public.posts
+  for each row execute function public.hash_delete_key();
+
+-- キーが合った投稿だけを削除する
+create or replace function public.delete_post(post_id uuid, delete_key text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from public.posts
+    where id = post_id
+      and delete_key_hash is not null
+      and delete_key_hash = encode(digest(delete_key, 'sha256'), 'hex');
+  get diagnostics n = row_count;
+  return n > 0;
+end;
+$$;
+grant execute on function public.delete_post(uuid, text) to anon, authenticated;
+
+-- ハッシュ値を読み取られないよう、読める列を限定する
+revoke select on table public.posts from anon, authenticated;
+grant select (id, title, body, category, anger, empathy, created_at)
+  on table public.posts to anon, authenticated;
+grant insert on table public.posts to anon, authenticated;

@@ -33,7 +33,7 @@ function escapeHtml(s) {
 async function loadPosts() {
   if (!db) return;
   const filter = document.getElementById("filter").value;
-  let q = db.from("posts").select("*").order("created_at", { ascending: false }).limit(50);
+  let q = db.from("posts").select("id,title,body,category,anger,empathy,created_at").order("created_at", { ascending: false }).limit(50);
   if (filter) q = q.eq("category", filter);
   const { data, error } = await q;
   if (error) {
@@ -49,6 +49,7 @@ async function loadPosts() {
       <div class="actions">
         <button data-empathy="${p.id}">わかる… ${p.empathy}</button>
         <button data-report="${p.id}">通報</button>
+        <button data-delete="${p.id}">削除</button>
       </div>
     </article>`).join("");
 
@@ -64,6 +65,17 @@ async function loadPosts() {
     b.addEventListener("click", async () => {
       if (!confirm("この投稿を通報しますか？通報が3件つくと非表示になります。")) return;
       await db.rpc("add_report", { post_id: b.dataset.report });
+      loadPosts();
+    }));
+  postsEl.querySelectorAll("[data-delete]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const key = prompt("投稿した時に決めた削除キーを入れてください");
+      if (!key) return;
+      const { data, error } = await db.rpc("delete_post", { post_id: b.dataset.delete, delete_key: key });
+      if (error || !data) {
+        alert("消せませんでした。削除キーが違うか、この投稿にはキーが設定されていません。");
+        return;
+      }
       loadPosts();
     }));
 }
@@ -89,16 +101,26 @@ document.getElementById("guchi-form").addEventListener("submit", async (e) => {
     formMsg.textContent = "少し間をあけてから投稿してね（連続投稿の制限中です）";
     return;
   }
+  const deleteKey = document.getElementById("delete-key").value.trim();
+  if (deleteKey && deleteKey.length < 4) {
+    formMsg.textContent = "削除キーは4文字以上にしてください（空でも投稿できます）";
+    return;
+  }
   const btn = document.getElementById("submit-btn");
   btn.disabled = true;
-  const { error } = await db.from("posts").insert({ title, body, category, anger });
+  const { error } = await db.from("posts").insert({
+    title, body, category, anger,
+    delete_key_hash: deleteKey || null, // DB側でハッシュ化されて保存されます
+  });
   btn.disabled = false;
   if (error) {
     formMsg.textContent = "投稿できませんでした。少し待ってからもう一度試してください。";
     return;
   }
   localStorage.setItem("lastPostAt", String(Date.now()));
-  formMsg.textContent = "書けたよ。ここに置いていってね。";
+  formMsg.textContent = deleteKey
+    ? "書けたよ。削除キーは忘れないでね。"
+    : "書けたよ。ここに置いていってね。";
   e.target.reset();
   loadPosts();
 });
